@@ -168,6 +168,19 @@ from_images_and_camera_files(std::string const & path,
             mve::image::save_png_file(image, image_file);
         }
 
+        // // Debug Write .cam file
+        // std::ofstream cam_out(cam_file + "_reoutput.cam");
+        // float world_to_cam_mat[4][4];
+        // cam_info.fill_world_to_cam(&world_to_cam_mat[0][0]);
+        // // T
+        // cam_out << world_to_cam_mat[0][3] << ' ' << world_to_cam_mat[1][3] << ' ' << world_to_cam_mat[2][3];
+        // // R
+        // for (int i = 0; i < 3; ++i)
+        //     for (int j = 0; j < 3; ++j)
+        //         cam_out << ' ' << world_to_cam_mat[i][j];
+        // // f d0 d1 paspect ppx ppy
+        // cam_out << '\n' << cam_info.flen << ' ' << cam_info.dist[0] << ' ' << cam_info.dist[1] << ' ' << 2560.f / 1440 << ' ' << cam_info.ppoint[0] << ' ' << cam_info.ppoint[1] << '\n';
+
         #pragma omp critical
         texture_views->push_back(TextureView(i / 2, cam_info, image_file));
 
@@ -208,6 +221,19 @@ from_nvm_scene(std::string const & nvm_file,
         );
         mve::image::save_png_file(image, image_file);
 
+        // // Debug Write .cam file
+        // std::ofstream cam_out(nvm_cam.filename + ".cam");
+        // float world_to_cam_mat[4][4];
+        // mve_cam.fill_world_to_cam(&world_to_cam_mat[0][0]);
+        // // T
+        // cam_out << world_to_cam_mat[0][3] << ' ' << world_to_cam_mat[1][3] << ' ' << world_to_cam_mat[2][3];
+        // // R
+        // for (int i = 0; i < 3; ++i)
+        //     for (int j = 0; j < 3; ++j)
+        //         cam_out << ' ' << world_to_cam_mat[i][j];
+        // // f d0 d1 paspect ppx ppy
+        // cam_out << '\n' << mve_cam.flen << ' ' << mve_cam.dist[0] << ' ' << mve_cam.dist[1] << ' ' << 2560.f / 1440 << ' ' << mve_cam.ppoint[0] << ' ' << mve_cam.ppoint[1] << '\n';
+
         #pragma omp critical
         texture_views->push_back(TextureView(i, mve_cam, image_file));
 
@@ -245,7 +271,7 @@ generate_texture_views(std::string const & in_scene,
 
     std::sort(texture_views->begin(), texture_views->end(),
         [] (TextureView const & l, TextureView const & r) -> bool {
-            return l.get_id() < r.get_id();
+            return l.get_image_filename() < r.get_image_filename();
         }
     );
 

@@ -82,6 +82,12 @@ int main(int argc, char **argv) {
     tex::TextureViews texture_views;
     tex::generate_texture_views(conf.in_scene, &texture_views, tmp_dir);
 
+    // for (const auto& tex: texture_views) {
+    //     std::cout << "# " << util::fs::basename(tex.get_image_filename()) << '\n';
+    //     std::cout << "pos =  " << tex.get_pos()[0] << ", " << tex.get_pos()[1] << ", " << tex.get_pos()[2] << '\n';
+    //     std::cout << "viewdir = " << tex.get_viewing_direction()[0] << ", " << tex.get_viewing_direction()[1] << ", " << tex.get_viewing_direction()[2] << '\n';
+    // }
+
     write_string_to_file(conf.out_prefix + ".conf", conf.to_string());
     timer.measure("Loading");
 

@@ -87,6 +87,8 @@ class TextureView {
         /** Returns a reference pointer to the corresponding image. */
         mve::ByteImage::Ptr get_image(void) const;
 
+        std::string get_image_filename(void) const { return image_file; }
+
         /** Exchange encapsulated image. */
         void bind_image(mve::ByteImage::Ptr new_image);
 
