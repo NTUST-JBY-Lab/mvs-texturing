@@ -97,6 +97,14 @@ void
 TextureView::load_image(void) {
     if(image != NULL) return;
     image = mve::image::load_file(image_file);
+
+    /* The texturing pipeline expects RGB images. */
+    if (image->channels() < 3) {
+        image = mve::image::expand_grayscale<std::uint8_t>(image);
+    }
+    if (image->channels() == 4) {
+        mve::image::reduce_alpha<std::uint8_t>(image);
+    }
 }
 
 void

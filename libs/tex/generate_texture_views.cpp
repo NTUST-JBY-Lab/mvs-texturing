@@ -271,7 +271,7 @@ generate_texture_views(std::string const & in_scene,
 
     std::sort(texture_views->begin(), texture_views->end(),
         [] (TextureView const & l, TextureView const & r) -> bool {
-            return l.get_image_filename() < r.get_image_filename();
+            return l.get_id() < r.get_id();
         }
     );
 
