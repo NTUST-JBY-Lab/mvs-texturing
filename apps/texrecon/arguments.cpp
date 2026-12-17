@@ -17,6 +17,7 @@
 #define WRITE_TIMINGS "write_timings"
 #define SKIP_HOLE_FILLING "skip_hole_filling"
 #define KEEP_UNSEEN_FACES "keep_unseen_faces"
+#define WRITE_UNSEEN_REASONS "write_unseen_reasons"
 #define NUM_THREADS "num_threads"
 
 Arguments parse_args(int argc, char **argv) {
@@ -85,6 +86,8 @@ Arguments parse_args(int argc, char **argv) {
         "Keep unseen faces [false]");
     args.add_option('\0', WRITE_TIMINGS, false,
         "Write out timings for each algorithm step (OUT_PREFIX + _timings.csv)");
+    args.add_option('\0', WRITE_UNSEEN_REASONS, false,
+        "Write out why each unseen face was rejected by the views (OUT_PREFIX + _unseen_reasons.csv and a mesh colored by reason _unseen_reasons.ply)");
     args.add_option('\0', NO_INTERMEDIATE_RESULTS, false,
         "Do not write out intermediate results");
     args.add_option('\0', NUM_THREADS, true,
@@ -103,6 +106,7 @@ Arguments parse_args(int argc, char **argv) {
     conf.write_timings = false;
     conf.write_intermediate_results = true;
     conf.write_view_selection_model = false;
+    conf.write_unseen_reasons = false;
 
     conf.num_threads = -1;
 
@@ -144,6 +148,8 @@ Arguments parse_args(int argc, char **argv) {
                 conf.settings.keep_unseen_faces = true;
             } else if (i->opt->lopt == WRITE_TIMINGS) {
                 conf.write_timings = true;
+            } else if (i->opt->lopt == WRITE_UNSEEN_REASONS) {
+                conf.write_unseen_reasons = true;
             } else if (i->opt->lopt == NO_INTERMEDIATE_RESULTS) {
                 conf.write_intermediate_results = false;
             } else if (i->opt->lopt == NUM_THREADS) {

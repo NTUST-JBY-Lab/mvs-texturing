@@ -66,6 +66,51 @@ By starting the application without any parameters and you will get a
 description of the expected file formats and optional parameters.
 
 
+Diagnosing Unseen Faces
+--------------------------------------------------------------------------------
+
+A face is *unseen* if every view is rejected as a texture source for it. Small
+holes of unseen faces are filled by interpolating the surrounding colors, all
+other unseen faces are removed from the result (unless `--keep_unseen_faces` is
+given). To find out why faces are unseen, run:
+
+```
+texrecon --write_unseen_reasons IN_SCENE IN_MESH OUT_PREFIX
+```
+
+This prints a summary and writes two additional files:
+
+*   `OUT_PREFIX_unseen_reasons.csv` - one line per unseen face with its center,
+    the number of views rejected for each reason and the `last_reason`, i.e. the
+    reason of the view that passed the most tests.
+*   `OUT_PREFIX_unseen_reasons.ply` - the mesh with unseen faces colored by their
+    `last_reason` and all other faces in light gray (stored as vertex colors).
+
+For each view only the first failed test is recorded. The tests are, in order:
+
+| Reason          | Color   | The view is rejected because...                                  |
+|-----------------|---------|------------------------------------------------------------------|
+| `backface`      | blue    | the face points away from the camera                             |
+| `behind_camera` | purple  | the face center lies behind the camera                           |
+| `degenerate`    | magenta | the face has no area and therefore no normal                     |
+| `grazing_angle` | cyan    | the angle between face normal and viewing ray exceeds 75 degrees |
+| `outside_image` | green   | a vertex projects outside of the image                           |
+| `invalid_pixel` | brown   | a vertex projects into a black region connected to an image corner (e.g. from undistortion) |
+| `occluded`      | red     | the mesh blocks the line of sight to a vertex                    |
+| `zero_area`     | orange  | the projected face has (almost) no area                          |
+| `no_gradient`   | yellow  | the projected face shows no texture (only with data term `gmi`)  |
+
+Please note:
+
+*   `face_id` refers to the mesh after duplicated faces have been removed and may
+    differ from the index in `IN_MESH`. Use the face center to locate a face.
+*   Degenerate faces have no visible surface in the PLY file. Display the
+    vertices as points to find them.
+*   The PLY file is meant for inspection only, its faces do not share vertices.
+*   The files are not written if the data costs or the labeling are loaded from
+    a file (`-D` or `-L`).
+
+
 Troubleshooting
 --------------------------------------------------------------------------------
 

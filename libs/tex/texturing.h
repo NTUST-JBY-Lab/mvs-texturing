@@ -23,6 +23,7 @@
 #include "texture_patch.h"
 #include "texture_atlas.h"
 #include "sparse_table.h"
+#include "rejection_stats.h"
 
 #include "seam_leveling.h"
 
@@ -62,11 +63,12 @@ build_adjacency_graph(mve::TriangleMesh::ConstPtr mesh,
 /**
  * Calculates the data costs for each face and texture view combination,
  * if the face is visible within the texture view.
+ * If rejection_stats is given the reasons for rejected combinations are recorded.
  */
 void
 calculate_data_costs(mve::TriangleMesh::ConstPtr mesh,
     TextureViews * texture_views, Settings const & settings,
-    DataCosts * data_costs);
+    DataCosts * data_costs, RejectionStats * rejection_stats = nullptr);
 
 void
 postprocess_face_infos(Settings const & settings,

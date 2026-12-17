@@ -9,6 +9,7 @@
 
 #include <iostream>
 #include <fstream>
+#include <memory>
 #include <vector>
 #include <tbb/task_arena.h>
 #include <omp.h>
@@ -97,13 +98,36 @@ int main(int argc, char **argv) {
     tex::Graph graph(num_faces);
     tex::build_adjacency_graph(mesh, mesh_info, &graph);
 
+    if (conf.write_unseen_reasons
+        && !(conf.labeling_file.empty() && conf.data_cost_file.empty())) {
+        std::cerr << "Warning: Cannot determine the reasons for unseen faces "
+            << "since data costs are not calculated." << std::endl;
+    }
+
     if (conf.labeling_file.empty()) {
         std::cout << "View selection:" << std::endl;
         util::WallTimer rwtimer;
 
         tex::DataCosts data_costs(num_faces, texture_views.size());
         if (conf.data_cost_file.empty()) {
-            tex::calculate_data_costs(mesh, &texture_views, conf.settings, &data_costs);
+            std::unique_ptr<tex::RejectionStats> rejection_stats;
+            if (conf.write_unseen_reasons)
+                rejection_stats.reset(new tex::RejectionStats(num_faces));
+
+            tex::calculate_data_costs(mesh, &texture_views, conf.settings,
+                &data_costs, rejection_stats.get());
+
+            if (rejection_stats) {
+                std::vector<std::size_t> unseen_faces;
+                for (std::size_t i = 0; i < num_faces; ++i)
+                    if (data_costs.col(i).empty()) unseen_faces.push_back(i);
+
+                rejection_stats->print_summary(unseen_faces);
+                rejection_stats->save_to_file(unseen_faces, mesh,
+                    conf.out_prefix + "_unseen_reasons.csv");
+                rejection_stats->save_colored_mesh(unseen_faces, mesh,
+                    conf.out_prefix + "_unseen_reasons.ply");
+            }
 
             if (conf.write_intermediate_results) {
                 std::cout << "\tWriting data cost file... " << std::flush;

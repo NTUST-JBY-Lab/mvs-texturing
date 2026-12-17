@@ -24,6 +24,31 @@ typedef acc::BVHTree<unsigned int, math::Vec3f> BVHTree;
 
 TEX_NAMESPACE_BEGIN
 
+/** Determines why texture_view->inside(v1, v2, v3) failed. */
+static RejectionReason
+classify_not_inside(TextureView const & texture_view, math::Vec3f const & v1,
+    math::Vec3f const & v2, math::Vec3f const & v3) {
+
+    for (math::Vec3f const * v : {&v1, &v2, &v3}) {
+        math::Vec2f const p = texture_view.get_pixel_coords(*v);
+        bool const within_image = p[0] >= 0.0f && p[0] < texture_view.get_width() - 1
+            && p[1] >= 0.0f && p[1] < texture_view.get_height() - 1;
+        if (!within_image) return REJECTION_OUTSIDE_IMAGE;
+    }
+    return REJECTION_INVALID_PIXEL;
+}
+
+/** Determines why texture_view->get_face_info(v1, v2, v3, ...) yields no quality. */
+static RejectionReason
+classify_zero_quality(TextureView const & texture_view, math::Vec3f const & v1,
+    math::Vec3f const & v2, math::Vec3f const & v3) {
+
+    Tri const tri(texture_view.get_pixel_coords(v1),
+        texture_view.get_pixel_coords(v2), texture_view.get_pixel_coords(v3));
+    return tri.get_area() < std::numeric_limits<float>::epsilon()
+        ? REJECTION_ZERO_AREA : REJECTION_NO_GRADIENT;
+}
+
 /**
  * Dampens the quality of all views in which the face's projection
  * has a much different color than in the majority of views.
@@ -131,7 +156,8 @@ photometric_outlier_detection(std::vector<FaceProjectionInfo> * infos, Settings 
 void
 calculate_face_projection_infos(mve::TriangleMesh::ConstPtr mesh,
     std::vector<TextureView> * texture_views, Settings const & settings,
-    FaceProjectionInfos * face_projection_infos) {
+    FaceProjectionInfos * face_projection_infos,
+    RejectionStats * rejection_stats) {
 
     std::vector<unsigned int> const & faces = mesh->get_faces();
     std::vector<math::Vec3f> const & vertices = mesh->get_vertices();
@@ -174,6 +200,10 @@ calculate_face_projection_infos(mve::TriangleMesh::ConstPtr mesh,
                 math::Vec3f const & face_normal = face_normals[face_id];
                 math::Vec3f const face_center = (v1 + v2 + v3) / 3.0f;
 
+                auto record = [&] (RejectionReason reason) {
+                    if (rejection_stats != nullptr) rejection_stats->add(face_id, reason);
+                };
+
                 /* Check visibility and compute quality */
 
                 math::Vec3f view_to_face_vec = (face_center - view_pos).normalized();
@@ -181,15 +211,27 @@ calculate_face_projection_infos(mve::TriangleMesh::ConstPtr mesh,
 
                 /* Backface and basic frustum culling */
                 float viewing_angle = face_to_view_vec.dot(face_normal);
-                if (viewing_angle < 0.0f || viewing_direction.dot(view_to_face_vec) < 0.0f)
+                if (viewing_angle < 0.0f) {
+                    record(REJECTION_BACKFACE);
                     continue;
+                }
+                if (viewing_direction.dot(view_to_face_vec) < 0.0f) {
+                    record(REJECTION_BEHIND_CAMERA);
+                    continue;
+                }
 
-                if (std::acos(viewing_angle) > MATH_DEG2RAD(75.0f))
+                if (std::acos(viewing_angle) > MATH_DEG2RAD(75.0f)) {
+                    record(face_normal.square_norm() == 0.0f
+                        ? REJECTION_DEGENERATE : REJECTION_GRAZING_ANGLE);
                     continue;
+                }
 
                 /* Projects into the valid part of the TextureView? */
-                if (!texture_view->inside(v1, v2, v3))
+                if (!texture_view->inside(v1, v2, v3)) {
+                    if (rejection_stats != nullptr)
+                        record(classify_not_inside(*texture_view, v1, v2, v3));
                     continue;
+                }
 
                 if (settings.geometric_visibility_test) {
                     /* Viewing rays do not collide? */
@@ -211,7 +253,10 @@ calculate_face_projection_infos(mve::TriangleMesh::ConstPtr mesh,
                             break;
                         }
                     }
-                    if (!visible) continue;
+                    if (!visible) {
+                        record(REJECTION_OCCLUDED);
+                        continue;
+                    }
                 }
 
                 FaceProjectionInfo info = {j, 0.0f, math::Vec3f(0.0f, 0.0f, 0.0f)};
@@ -219,7 +264,11 @@ calculate_face_projection_infos(mve::TriangleMesh::ConstPtr mesh,
                 /* Calculate quality. */
                 texture_view->get_face_info(v1, v2, v3, &info, settings);
 
-                if (info.quality == 0.0) continue;
+                if (info.quality == 0.0) {
+                    if (rejection_stats != nullptr)
+                        record(classify_zero_quality(*texture_view, v1, v2, v3));
+                    continue;
+                }
 
                 /* Change color space. */
                 mve::image::color_rgb_to_ycbcr(*(info.mean_color));
@@ -307,7 +356,8 @@ postprocess_face_infos(Settings const & settings,
 
 void
 calculate_data_costs(mve::TriangleMesh::ConstPtr mesh, std::vector<TextureView> * texture_views,
-    Settings const & settings, DataCosts * data_costs) {
+    Settings const & settings, DataCosts * data_costs,
+    RejectionStats * rejection_stats) {
 
     std::size_t const num_faces = mesh->get_faces().size() / 3;
     std::size_t const num_views = texture_views->size();
@@ -318,7 +368,8 @@ calculate_data_costs(mve::TriangleMesh::ConstPtr mesh, std::vector<TextureView> 
         throw std::runtime_error("Exeeded maximal number of views");
 
     FaceProjectionInfos face_projection_infos(num_faces);
-    calculate_face_projection_infos(mesh, texture_views, settings, &face_projection_infos);
+    calculate_face_projection_infos(mesh, texture_views, settings, &face_projection_infos,
+        rejection_stats);
     postprocess_face_infos(settings, &face_projection_infos, data_costs);
 }
 
